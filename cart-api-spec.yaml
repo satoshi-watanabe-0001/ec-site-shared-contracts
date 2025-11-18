@@ -1,0 +1,415 @@
+openapi: 3.0.3
+info:
+  title: Cart Service API
+  description: |
+    ECサイトのカートサービスAPI仕様
+    
+    このAPIは、ショッピングカートの管理機能を提供します。
+    - カートへの商品追加
+    - カート内商品の更新・削除
+    - カート情報の取得
+    - ゲストカートとユーザーカートの管理
+  version: 1.0.0
+  contact:
+    name: EC Site Development Team
+    email: dev@example.com
+
+servers:
+  - url: http://localhost:8084
+    description: ローカル開発環境
+  - url: https://api-dev.example.com
+    description: 開発環境
+  - url: https://api.example.com
+    description: 本番環境
+
+tags:
+  - name: cart
+    description: カート管理API
+
+paths:
+  /api/v1/carts/items:
+    post:
+      tags:
+        - cart
+      summary: カートに商品を追加
+      description: |
+        カートに商品を追加します。
+        - 認証済みユーザーの場合: X-User-IDヘッダーを使用
+        - ゲストユーザーの場合: X-Session-IDヘッダーまたはセッションIDを使用
+        - 既に同じ商品がカートに存在する場合は数量を加算
+        - 数量の上限は99
+      operationId: addItemToCart
+      parameters:
+        - $ref: '#/components/parameters/UserIdHeader'
+        - $ref: '#/components/parameters/SessionIdHeader'
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddToCartRequest'
+      responses:
+        '201':
+          description: 商品が正常にカートに追加されました
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartApiResponse'
+        '400':
+          description: リクエストが不正です
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 商品が見つかりません
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: サーバーエラー
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/carts:
+    get:
+      tags:
+        - cart
+      summary: 有効なカートを取得
+      description: |
+        現在有効なカート情報を取得します。
+        - 認証済みユーザーの場合: X-User-IDヘッダーを使用
+        - ゲストユーザーの場合: X-Session-IDヘッダーまたはセッションIDを使用
+      operationId: getActiveCart
+      parameters:
+        - $ref: '#/components/parameters/UserIdHeader'
+        - $ref: '#/components/parameters/SessionIdHeader'
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '200':
+          description: カート情報を正常に取得しました
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartApiResponse'
+        '404':
+          description: カートが見つかりません
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: サーバーエラー
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/carts/items/{cartItemId}:
+    put:
+      tags:
+        - cart
+      summary: カート商品の数量を更新
+      description: |
+        カート内の商品数量を更新します。
+        - 数量は1以上99以下である必要があります
+      operationId: updateCartItem
+      parameters:
+        - name: cartItemId
+          in: path
+          required: true
+          description: カート商品ID
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCartItemRequest'
+      responses:
+        '200':
+          description: 商品数量が正常に更新されました
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartApiResponse'
+        '400':
+          description: リクエストが不正です
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: カート商品が見つかりません
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: サーバーエラー
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      tags:
+        - cart
+      summary: カートから商品を削除
+      description: カート内の商品を削除します
+      operationId: removeCartItem
+      parameters:
+        - name: cartItemId
+          in: path
+          required: true
+          description: カート商品ID
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '200':
+          description: 商品が正常に削除されました
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartApiResponse'
+        '404':
+          description: カート商品が見つかりません
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: サーバーエラー
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  parameters:
+    UserIdHeader:
+      name: X-User-ID
+      in: header
+      description: 認証済みユーザーのユーザーID（UUID形式）
+      required: false
+      schema:
+        type: string
+        format: uuid
+      example: "550e8400-e29b-41d4-a716-446655440000"
+
+    SessionIdHeader:
+      name: X-Session-ID
+      in: header
+      description: ゲストユーザーのセッションID
+      required: false
+      schema:
+        type: string
+      example: "guest-session-12345"
+
+    RequestIdHeader:
+      name: X-Request-ID
+      in: header
+      description: リクエストトレーシング用のユニークID
+      required: false
+      schema:
+        type: string
+      example: "req_123456789"
+
+  schemas:
+    AddToCartRequest:
+      type: object
+      required:
+        - productId
+        - quantity
+      properties:
+        productId:
+          type: string
+          format: uuid
+          description: 商品ID
+          example: "123e4567-e89b-12d3-a456-426614174000"
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 99
+          description: 数量（1-99）
+          example: 2
+        options:
+          type: object
+          description: 商品オプション（サイズ、色など）
+          additionalProperties:
+            type: string
+          example:
+            size: "M"
+            color: "blue"
+
+    UpdateCartItemRequest:
+      type: object
+      required:
+        - quantity
+      properties:
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 99
+          description: 新しい数量（1-99）
+          example: 5
+
+    CartApiResponse:
+      type: object
+      required:
+        - data
+        - metadata
+      properties:
+        data:
+          $ref: '#/components/schemas/CartResponse'
+        metadata:
+          $ref: '#/components/schemas/Metadata'
+
+    CartResponse:
+      type: object
+      properties:
+        cartId:
+          type: string
+          format: uuid
+          description: カートID
+          example: "cart-uuid-12345"
+        userId:
+          type: string
+          format: uuid
+          description: ユーザーID（認証済みユーザーの場合）
+          nullable: true
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        sessionId:
+          type: string
+          description: セッションID（ゲストユーザーの場合）
+          nullable: true
+          example: "guest-session-12345"
+        status:
+          type: string
+          enum: [active, abandoned, converted]
+          description: カートステータス
+          example: "active"
+        items:
+          type: array
+          description: カート内商品リスト
+          items:
+            $ref: '#/components/schemas/CartItemResponse'
+        itemCount:
+          type: integer
+          description: カート内商品種類数
+          example: 3
+        totalAmount:
+          type: number
+          format: decimal
+          description: カート合計金額
+          example: 15999.00
+        createdAt:
+          type: string
+          format: date-time
+          description: カート作成日時
+          example: "2025-01-15T10:30:00Z"
+        updatedAt:
+          type: string
+          format: date-time
+          description: カート更新日時
+          example: "2025-01-15T11:45:00Z"
+        expiresAt:
+          type: string
+          format: date-time
+          description: カート有効期限（ゲストカートの場合）
+          nullable: true
+          example: "2025-01-16T10:30:00Z"
+
+    CartItemResponse:
+      type: object
+      properties:
+        cartItemId:
+          type: string
+          format: uuid
+          description: カート商品ID
+          example: "item-uuid-67890"
+        productId:
+          type: string
+          format: uuid
+          description: 商品ID
+          example: "123e4567-e89b-12d3-a456-426614174000"
+        quantity:
+          type: integer
+          description: 数量
+          example: 2
+        unitPrice:
+          type: number
+          format: decimal
+          description: 単価
+          example: 2999.00
+        subtotal:
+          type: number
+          format: decimal
+          description: 小計（単価 × 数量）
+          example: 5998.00
+        addedAt:
+          type: string
+          format: date-time
+          description: カート追加日時
+          example: "2025-01-15T10:30:00Z"
+
+    Metadata:
+      type: object
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+          description: レスポンス生成日時
+          example: "2025-01-15T10:30:00Z"
+        requestId:
+          type: string
+          description: リクエストID
+          example: "req_123456789"
+
+    ErrorResponse:
+      type: object
+      required:
+        - timestamp
+        - status
+        - error
+        - message
+        - path
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+          description: エラー発生日時
+          example: "2025-01-15T10:30:00Z"
+        status:
+          type: integer
+          description: HTTPステータスコード
+          example: 400
+        error:
+          type: string
+          description: エラー種別
+          example: "Bad Request"
+        message:
+          type: string
+          description: エラーメッセージ
+          example: "数量は1以上である必要があります"
+        path:
+          type: string
+          description: リクエストパス
+          example: "/api/v1/carts/items"
+        details:
+          type: object
+          description: 詳細エラー情報（バリデーションエラーの場合）
+          additionalProperties:
+            type: string
+          example:
+            quantity: "数量は1以上である必要があります"
+            productId: "商品IDは必須です"
